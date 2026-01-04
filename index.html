@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Gravity Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            touch-action: none;
+        }
+
+        #canvas {
+            display: block;
+        }
+
+        /* Menu toggle button */
+        #menu-toggle {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            width: 50px;
+            height: 50px;
+            background: rgba(40, 40, 40, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #menu-toggle span {
+            display: block;
+            width: 25px;
+            height: 3px;
+            background: #fff;
+            border-radius: 2px;
+            transition: 0.3s;
+        }
+
+        #menu-toggle.active span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        #menu-toggle.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        #menu-toggle.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(6px, -6px);
+        }
+
+        /* Side Panel */
+        #side-panel {
+            position: absolute;
+            top: 0;
+            left: -300px;
+            width: 300px;
+            height: 100%;
+            background: rgba(20, 20, 25, 0.97);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            transition: left 0.3s ease;
+            z-index: 99;
+            overflow-y: auto;
+            padding: 80px 20px 20px 20px;
+        }
+
+        #side-panel.open {
+            left: 0;
+        }
+
+        .panel-section {
+            margin-bottom: 25px;
+        }
+
+        .panel-section h3 {
+            color: #888;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Status display */
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .status-value {
+            font-weight: bold;
+        }
+
+        .status-value.running { color: #32cd32; }
+        .status-value.paused { color: #ff6347; }
+        .status-value.newtonian { color: #ffff00; }
+        .status-value.relativistic { color: #00ffff; }
+
+        /* Control buttons */
+        .control-btn {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .control-btn:active {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .control-btn.active {
+            background: rgba(0, 200, 255, 0.3);
+            border-color: rgba(0, 200, 255, 0.5);
+        }
+
+        .control-btn.pause-btn.paused {
+            background: rgba(255, 99, 71, 0.3);
+            border-color: rgba(255, 99, 71, 0.5);
+        }
+
+        /* Speed controls */
+        .speed-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .speed-controls button {
+            flex: 1;
+            padding: 14px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .speed-controls button:active {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .speed-display {
+            text-align: center;
+            color: #fff;
+            font-size: 16px;
+            margin-top: 8px;
+        }
+
+        /* Scenario buttons */
+        .scenario-btn {
+            width: 100%;
+            padding: 12px 14px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #ccc;
+            font-size: 14px;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.2s;
+        }
+
+        .scenario-btn:active {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .scenario-btn.active {
+            background: rgba(100, 149, 237, 0.3);
+            border-color: rgba(100, 149, 237, 0.5);
+            color: #fff;
+        }
+
+        /* On-screen info */
+        #screen-info {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: #fff;
+            font-size: 13px;
+            text-align: right;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        #screen-info div {
+            margin-bottom: 4px;
+        }
+
+        /* Help text */
+        #touch-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 13px;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        /* Overlay for closing panel */
+        #panel-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 98;
+            display: none;
+        }
+
+        #panel-overlay.visible {
+            display: block;
+        }
+
+        /* Help modal */
+        #help-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        #help-modal.visible {
+            display: flex;
+        }
+
+        #help-content {
+            max-width: 500px;
+            color: #fff;
+            text-align: center;
+        }
+
+        #help-content h1 {
+            color: #ffff00;
+            font-size: 24px;
+            margin-bottom: 25px;
+        }
+
+        #help-content h2 {
+            color: #00ffff;
+            font-size: 16px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+
+        #help-content p {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #ccc;
+        }
+
+        #help-close {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        /* Desktop keyboard hint */
+        @media (min-width: 769px) {
+            #touch-hint::after {
+                content: " | Keyboard: H=Help, Space=Pause, R=Relativistic, 1-6=Scenarios";
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <!-- Menu Toggle Button -->
+    <div id="menu-toggle" onclick="togglePanel()">
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+
+    <!-- Panel Overlay -->
+    <div id="panel-overlay" onclick="closePanel()"></div>
+
+    <!-- Side Panel -->
+    <div id="side-panel">
+        <!-- Status Section -->
+        <div class="panel-section">
+            <h3>Status</h3>
+            <div class="status-item">
+                <span>Physics</span>
+                <span id="physics-status" class="status-value newtonian">NEWTONIAN</span>
+            </div>
+            <div class="status-item">
+                <span>Simulation</span>
+                <span id="sim-status" class="status-value running">RUNNING</span>
+            </div>
+            <div class="status-item">
+                <span>Time</span>
+                <span id="time-status" class="status-value">0 days</span>
+            </div>
+            <div class="status-item">
+                <span>Bodies</span>
+                <span id="bodies-status" class="status-value">0</span>
+            </div>
+        </div>
+
+        <!-- Controls Section -->
+        <div class="panel-section">
+            <h3>Controls</h3>
+            <button id="pause-btn" class="control-btn pause-btn" onclick="togglePause()">
+                <span id="pause-icon">⏸</span>
+                <span id="pause-text">Pause</span>
+            </button>
+            <button id="gr-btn" class="control-btn" onclick="toggleRelativistic()">
+                <span>🌀</span>
+                <span>Relativistic Mode</span>
+            </button>
+            <button id="trails-btn" class="control-btn active" onclick="toggleTrails()">
+                <span>〰️</span>
+                <span>Show Trails</span>
+            </button>
+            <button class="control-btn" onclick="clearTrails()">
+                <span>🗑</span>
+                <span>Clear Trails</span>
+            </button>
+            <button class="control-btn" onclick="removeLastBody()">
+                <span>↩</span>
+                <span>Remove Last Body</span>
+            </button>
+        </div>
+
+        <!-- Speed Section -->
+        <div class="panel-section">
+            <h3>Simulation Speed</h3>
+            <div class="speed-controls">
+                <button onclick="decreaseSpeed()">−</button>
+                <button onclick="resetSpeed()">1x</button>
+                <button onclick="increaseSpeed()">+</button>
+            </div>
+            <div id="speed-display" class="speed-display">Speed: 1x</div>
+        </div>
+
+        <!-- Scenarios Section -->
+        <div class="panel-section">
+            <h3>Scenarios</h3>
+            <button class="scenario-btn active" data-scenario="innerSolarSystem" onclick="loadScenario('innerSolarSystem', this)">
+                ☀️ Inner Solar System
+            </button>
+            <button class="scenario-btn" data-scenario="earthMoon" onclick="loadScenario('earthMoon', this)">
+                🌍 Earth-Moon
+            </button>
+            <button class="scenario-btn" data-scenario="binaryStars" onclick="loadScenario('binaryStars', this)">
+                ⭐ Binary Stars
+            </button>
+            <button class="scenario-btn" data-scenario="figureEight" onclick="loadScenario('figureEight', this)">
+                ∞ Figure-8 Three Body
+            </button>
+            <button class="scenario-btn" data-scenario="mercuryPrecession" onclick="loadScenario('mercuryPrecession', this)">
+                🔴 Mercury Precession
+            </button>
+            <button class="scenario-btn" data-scenario="asteroidBelt" onclick="loadScenario('asteroidBelt', this)">
+                🪨 Asteroid Belt
+            </button>
+        </div>
+
+        <!-- Help Section -->
+        <div class="panel-section">
+            <button class="control-btn" onclick="showHelp()">
+                <span>❓</span>
+                <span>Help & Info</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Screen Info -->
+    <div id="screen-info">
+        <div id="info-physics">NEWTONIAN</div>
+        <div id="info-time">0 days</div>
+    </div>
+
+    <!-- Touch Hint -->
+    <div id="touch-hint">
+        Tap & drag to add body • Two fingers to pan/zoom
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal">
+        <div id="help-content">
+            <h1>GRAVITY SIMULATOR</h1>
+
+            <h2>Touch Controls</h2>
+            <p>One finger drag: Add new body</p>
+            <p>Two finger drag: Pan view</p>
+            <p>Pinch: Zoom in/out</p>
+
+            <h2>Adding Bodies</h2>
+            <p>Drag direction & length sets velocity</p>
+            <p>Mass: 1×10²⁴ kg (≈ 1/6 Earth)</p>
+            <p>Velocity: 500 m/s per pixel drag</p>
+
+            <h2>Mercury Precession</h2>
+            <p>Select "Mercury Precession" scenario</p>
+            <p>Enable "Relativistic Mode"</p>
+            <p>Watch orbit precess over time!</p>
+
+            <h2>Reference Masses</h2>
+            <p>Sun: 1.99×10³⁰ kg</p>
+            <p>Earth: 5.97×10²⁴ kg</p>
+            <p>Moon: 7.34×10²² kg</p>
+
+            <button id="help-close" onclick="hideHelp()">Got it!</button>
+        </div>
+    </div>
+
+    <script>
+        // Constants
+        const G = 6.67430e-11;
+        const C = 299792458;
+
+        // Colors
+        const COLORS = {
+            star: '#ffff00',
+            planet: '#6495ed',
+            moon: '#a9a9a9',
+            asteroid: '#ffffff',
+            custom: '#32cd32'
+        };
+
+        // Celestial Body class
+        class CelestialBody {
+            constructor(name, mass, x, y, vx = 0, vy = 0, radius = 10, type = 'planet', color = null) {
+                this.name = name;
+                this.mass = mass;
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = radius;
+                this.type = type;
+                this.color = color || COLORS[type] || COLORS.planet;
+                this.trail = [];
+                this.maxTrailLength = 500;
+            }
+
+            addTrailPoint() {
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > this.maxTrailLength) {
+                    this.trail.shift();
+                }
+            }
+
+            clearTrail() {
+                this.trail = [];
+            }
+        }
+
+        // Physics Engine
+        class PhysicsEngine {
+            constructor() {
+                this.useRelativistic = false;
+            }
+
+            calculateAcceleration(body, bodies) {
+                let ax = 0, ay = 0;
+
+                for (const other of bodies) {
+                    if (other === body) continue;
+
+                    const dx = other.x - body.x;
+                    const dy = other.y - body.y;
+                    const rSquared = dx * dx + dy * dy;
+                    const r = Math.sqrt(rSquared);
+
+                    if (r < 1e6) continue;
+
+                    let aMag = G * other.mass / rSquared;
+
+                    if (this.useRelativistic) {
+                        const grCorrection = 1 + (3 * G * other.mass) / (C * C * r);
+                        aMag *= grCorrection;
+                    }
+
+                    ax += aMag * dx / r;
+                    ay += aMag * dy / r;
+                }
+
+                return { ax, ay };
+            }
+
+            update(bodies, dt) {
+                const accelerations = bodies.map(body => this.calculateAcceleration(body, bodies));
+
+                for (let i = 0; i < bodies.length; i++) {
+                    const body = bodies[i];
+                    const { ax, ay } = accelerations[i];
+
+                    body.vx += ax * dt * 0.5;
+                    body.vy += ay * dt * 0.5;
+
+                    body.x += body.vx * dt;
+                    body.y += body.vy * dt;
+
+                    const newAcc = this.calculateAcceleration(body, bodies);
+
+                    body.vx += newAcc.ax * dt * 0.5;
+                    body.vy += newAcc.ay * dt * 0.5;
+
+                    body.addTrailPoint();
+                }
+            }
+        }
+
+        // Scenarios
+        const scenarios = {
+            innerSolarSystem: () => ({
+                bodies: [
+                    new CelestialBody("Sun", 1.989e30, 0, 0, 0, 0, 20, 'star'),
+                    new CelestialBody("Mercury", 3.285e23, 57.91e9, 0, 0, 47870, 4, 'planet', '#a9a9a9'),
+                    new CelestialBody("Venus", 4.867e24, 108.2e9, 0, 0, 35020, 6, 'planet', '#ffa500'),
+                    new CelestialBody("Earth", 5.972e24, 149.6e9, 0, 0, 29780, 6, 'planet', '#6495ed'),
+                    new CelestialBody("Mars", 6.39e23, 227.9e9, 0, 0, 24070, 5, 'planet', '#ff6347')
+                ],
+                scale: 1e-9,
+                timestep: 3600
+            }),
+
+            earthMoon: () => ({
+                bodies: [
+                    new CelestialBody("Earth", 5.972e24, 0, 0, 0, -12.5, 15, 'planet', '#6495ed'),
+                    new CelestialBody("Moon", 7.342e22, 384400e3, 0, 0, 1022, 5, 'moon')
+                ],
+                scale: 5e-7,
+                timestep: 600
+            }),
+
+            binaryStars: () => {
+                const mass = 1.989e30;
+                const separation = 1e11;
+                const velocity = 30000;
+                return {
+                    bodies: [
+                        new CelestialBody("Star A", mass, -separation/2, 0, 0, -velocity, 15, 'star', '#ffff00'),
+                        new CelestialBody("Star B", mass, separation/2, 0, 0, velocity, 15, 'star', '#ffa500')
+                    ],
+                    scale: 2e-9,
+                    timestep: 3600
+                };
+            },
+
+            figureEight: () => {
+                const mass = 1e30;
+                const scalePos = 1e11;
+                const scaleVel = 30000;
+                const x1 = 0.97000436;
+                const vx3 = -0.93240737;
+                const vy3 = -0.86473146;
+
+                return {
+                    bodies: [
+                        new CelestialBody("Body 1", mass, x1 * scalePos, 0, -vx3/2 * scaleVel, -vy3/2 * scaleVel, 12, 'star', '#ffff00'),
+                        new CelestialBody("Body 2", mass, -x1 * scalePos, 0, -vx3/2 * scaleVel, -vy3/2 * scaleVel, 12, 'star', '#00ffff'),
+                        new CelestialBody("Body 3", mass, 0, 0, vx3 * scaleVel, vy3 * scaleVel, 12, 'star', '#9370db')
+                    ],
+                    scale: 3e-9,
+                    timestep: 1800
+                };
+            },
+
+            mercuryPrecession: () => ({
+                bodies: [
+                    new CelestialBody("Sun", 1.989e30, 0, 0, 0, 0, 25, 'star'),
+                    new CelestialBody("Mercury", 3.285e23, 46.0e9, 0, 0, 58980, 8, 'planet', '#a9a9a9')
+                ],
+                scale: 4e-9,
+                timestep: 1800
+            }),
+
+            asteroidBelt: () => {
+                const bodies = [new CelestialBody("Sun", 1.989e30, 0, 0, 0, 0, 18, 'star')];
+
+                for (let i = 0; i < 20; i++) {
+                    const distance = 300e9 + Math.random() * 200e9;
+                    const angle = Math.random() * 2 * Math.PI;
+                    const x = distance * Math.cos(angle);
+                    const y = distance * Math.sin(angle);
+                    const vOrbital = Math.sqrt(G * 1.989e30 / distance);
+                    const vx = -vOrbital * Math.sin(angle);
+                    const vy = vOrbital * Math.cos(angle);
+
+                    bodies.push(new CelestialBody(`Ast ${i+1}`, 1e15, x, y, vx, vy, 3, 'asteroid'));
+                }
+
+                return { bodies, scale: 8e-10, timestep: 7200 };
+            }
+        };
+
+        // Main Simulator
+        class GravitySimulator {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+
+                this.physics = new PhysicsEngine();
+                this.bodies = [];
+
+                this.paused = false;
+                this.timestep = 3600;
+                this.timeMultiplier = 1;
+                this.simulationTime = 0;
+
+                this.scale = 1e-9;
+                this.cameraX = this.canvas.width / 2;
+                this.cameraY = this.canvas.height / 2;
+                this.showTrails = true;
+
+                // Touch state
+                this.touches = {};
+                this.isDragging = false;
+                this.dragStart = null;
+                this.isPanning = false;
+                this.lastPinchDistance = 0;
+                this.lastPanCenter = null;
+
+                this.newBodyMass = 1e24;
+                this.lastMousePos = { x: 0, y: 0 };
+
+                this.setupEventListeners();
+                this.loadScenarioInternal('innerSolarSystem');
+                this.animate();
+            }
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                if (this.cameraX === undefined) {
+                    this.cameraX = this.canvas.width / 2;
+                    this.cameraY = this.canvas.height / 2;
+                }
+            }
+
+            setupEventListeners() {
+                // Mouse events
+                this.canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
+                this.canvas.addEventListener('mouseup', (e) => this.onMouseUp(e));
+                this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
+                this.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+                this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+                // Touch events
+                this.canvas.addEventListener('touchstart', (e) => this.onTouchStart(e), { passive: false });
+                this.canvas.addEventListener('touchend', (e) => this.onTouchEnd(e), { passive: false });
+                this.canvas.addEventListener('touchmove', (e) => this.onTouchMove(e), { passive: false });
+
+                // Keyboard events
+                window.addEventListener('keydown', (e) => this.onKeyDown(e));
+            }
+
+            // Mouse handlers
+            onMouseDown(e) {
+                if (e.button === 0) {
+                    this.isDragging = true;
+                    this.dragStart = { x: e.clientX, y: e.clientY };
+                } else if (e.button === 2) {
+                    this.isPanning = true;
+                    this.lastPanCenter = { x: e.clientX, y: e.clientY };
+                }
+            }
+
+            onMouseUp(e) {
+                if (e.button === 0 && this.isDragging && this.dragStart) {
+                    this.createBodyFromDrag(this.dragStart, { x: e.clientX, y: e.clientY });
+                    this.isDragging = false;
+                    this.dragStart = null;
+                } else if (e.button === 2) {
+                    this.isPanning = false;
+                }
+            }
+
+            onMouseMove(e) {
+                this.lastMousePos = { x: e.clientX, y: e.clientY };
+                if (this.isPanning) {
+                    const dx = e.clientX - this.lastPanCenter.x;
+                    const dy = e.clientY - this.lastPanCenter.y;
+                    this.cameraX += dx;
+                    this.cameraY += dy;
+                    this.lastPanCenter = { x: e.clientX, y: e.clientY };
+                }
+            }
+
+            onWheel(e) {
+                e.preventDefault();
+                const mouseX = e.clientX;
+                const mouseY = e.clientY;
+
+                const worldBefore = this.screenToWorld(mouseX, mouseY);
+                const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+                this.scale *= zoomFactor;
+
+                const screenAfter = this.worldToScreen(worldBefore.x, worldBefore.y);
+                this.cameraX += mouseX - screenAfter.x;
+                this.cameraY += mouseY - screenAfter.y;
+            }
+
+            // Touch handlers
+            onTouchStart(e) {
+                e.preventDefault();
+
+                if (e.touches.length === 1) {
+                    // Single touch - start drag for new body
+                    this.isDragging = true;
+                    this.dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    this.isPanning = false;
+                } else if (e.touches.length === 2) {
+                    // Two touches - start pan/zoom
+                    this.isDragging = false;
+                    this.dragStart = null;
+                    this.isPanning = true;
+                    this.lastPinchDistance = this.getPinchDistance(e.touches);
+                    this.lastPanCenter = this.getPinchCenter(e.touches);
+                }
+            }
+
+            onTouchEnd(e) {
+                e.preventDefault();
+
+                // Only create body if we were dragging with ONE finger (not pinching)
+                if (this.isDragging && this.dragStart && !this.isPanning && e.changedTouches.length > 0) {
+                    const touch = e.changedTouches[0];
+                    this.createBodyFromDrag(this.dragStart, { x: touch.clientX, y: touch.clientY });
+                }
+
+                this.isDragging = false;
+                this.dragStart = null;
+
+                if (e.touches.length === 0) {
+                    this.isPanning = false;
+                } else if (e.touches.length === 1) {
+                    // Switched from pinch to single touch - don't start a new drag
+                    // User needs to lift all fingers and start fresh to add a body
+                    this.isPanning = false;
+                }
+            }
+
+            onTouchMove(e) {
+                e.preventDefault();
+
+                if (e.touches.length === 1 && this.isDragging) {
+                    // Update drag position for visual feedback
+                    this.lastMousePos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2 && this.isPanning) {
+                    // Pinch zoom
+                    const newDistance = this.getPinchDistance(e.touches);
+                    const newCenter = this.getPinchCenter(e.touches);
+
+                    if (this.lastPinchDistance > 0) {
+                        const zoomFactor = newDistance / this.lastPinchDistance;
+
+                        // Zoom centered on pinch
+                        const worldBefore = this.screenToWorld(newCenter.x, newCenter.y);
+                        this.scale *= zoomFactor;
+                        const screenAfter = this.worldToScreen(worldBefore.x, worldBefore.y);
+                        this.cameraX += newCenter.x - screenAfter.x;
+                        this.cameraY += newCenter.y - screenAfter.y;
+                    }
+
+                    // Pan
+                    if (this.lastPanCenter) {
+                        this.cameraX += newCenter.x - this.lastPanCenter.x;
+                        this.cameraY += newCenter.y - this.lastPanCenter.y;
+                    }
+
+                    this.lastPinchDistance = newDistance;
+                    this.lastPanCenter = newCenter;
+                }
+            }
+
+            getPinchDistance(touches) {
+                const dx = touches[0].clientX - touches[1].clientX;
+                const dy = touches[0].clientY - touches[1].clientY;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+
+            getPinchCenter(touches) {
+                return {
+                    x: (touches[0].clientX + touches[1].clientX) / 2,
+                    y: (touches[0].clientY + touches[1].clientY) / 2
+                };
+            }
+
+            createBodyFromDrag(start, end) {
+                const dx = end.x - start.x;
+                const dy = end.y - start.y;
+
+                const world = this.screenToWorld(start.x, start.y);
+                const velocityScale = 500;
+
+                const body = new CelestialBody(
+                    `Body ${this.bodies.length + 1}`,
+                    this.newBodyMass,
+                    world.x, world.y,
+                    dx * velocityScale, -dy * velocityScale,
+                    8, 'custom'
+                );
+                this.bodies.push(body);
+            }
+
+            onKeyDown(e) {
+                switch(e.key) {
+                    case ' ':
+                        e.preventDefault();
+                        togglePause();
+                        break;
+                    case 'r':
+                    case 'R':
+                        toggleRelativistic();
+                        break;
+                    case 't':
+                    case 'T':
+                        toggleTrails();
+                        break;
+                    case 'c':
+                    case 'C':
+                        clearTrails();
+                        break;
+                    case 'h':
+                    case 'H':
+                        const help = document.getElementById('help-modal');
+                        help.classList.toggle('visible');
+                        break;
+                    case '=':
+                    case '+':
+                        increaseSpeed();
+                        break;
+                    case '-':
+                        decreaseSpeed();
+                        break;
+                    case 'Delete':
+                    case 'Backspace':
+                        removeLastBody();
+                        break;
+                    case '1': loadScenario('innerSolarSystem'); break;
+                    case '2': loadScenario('earthMoon'); break;
+                    case '3': loadScenario('binaryStars'); break;
+                    case '4': loadScenario('figureEight'); break;
+                    case '5': loadScenario('mercuryPrecession'); break;
+                    case '6': loadScenario('asteroidBelt'); break;
+                }
+            }
+
+            loadScenarioInternal(name) {
+                if (scenarios[name]) {
+                    const scenario = scenarios[name]();
+                    this.bodies = scenario.bodies;
+                    this.scale = scenario.scale;
+                    this.timestep = scenario.timestep;
+                    this.simulationTime = 0;
+                    this.cameraX = this.canvas.width / 2;
+                    this.cameraY = this.canvas.height / 2;
+                }
+            }
+
+            worldToScreen(x, y) {
+                return {
+                    x: this.cameraX + x * this.scale,
+                    y: this.cameraY - y * this.scale
+                };
+            }
+
+            screenToWorld(screenX, screenY) {
+                return {
+                    x: (screenX - this.cameraX) / this.scale,
+                    y: -(screenY - this.cameraY) / this.scale
+                };
+            }
+
+            update() {
+                if (!this.paused) {
+                    const steps = Math.max(Math.floor(this.timeMultiplier), 1);
+                    const stepDt = this.timestep * (this.timeMultiplier / steps);
+
+                    for (let i = 0; i < steps; i++) {
+                        this.physics.update(this.bodies, stepDt);
+                        this.simulationTime += stepDt;
+                    }
+                }
+            }
+
+            draw() {
+                this.ctx.fillStyle = '#000';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // Draw trails
+                if (this.showTrails) {
+                    for (const body of this.bodies) {
+                        if (body.trail.length < 2) continue;
+
+                        this.ctx.beginPath();
+                        this.ctx.strokeStyle = this.dimColor(body.color, 0.3);
+                        this.ctx.lineWidth = 1;
+
+                        let started = false;
+                        for (const point of body.trail) {
+                            const screen = this.worldToScreen(point.x, point.y);
+                            if (Math.abs(screen.x) < 10000 && Math.abs(screen.y) < 10000) {
+                                if (!started) {
+                                    this.ctx.moveTo(screen.x, screen.y);
+                                    started = true;
+                                } else {
+                                    this.ctx.lineTo(screen.x, screen.y);
+                                }
+                            }
+                        }
+                        this.ctx.stroke();
+                    }
+                }
+
+                // Draw bodies
+                for (const body of this.bodies) {
+                    const screen = this.worldToScreen(body.x, body.y);
+
+                    if (screen.x > -50 && screen.x < this.canvas.width + 50 &&
+                        screen.y > -50 && screen.y < this.canvas.height + 50) {
+
+                        this.ctx.beginPath();
+                        this.ctx.arc(screen.x, screen.y, body.radius, 0, Math.PI * 2);
+                        this.ctx.fillStyle = body.color;
+                        this.ctx.fill();
+
+                        this.ctx.fillStyle = '#fff';
+                        this.ctx.font = '11px Segoe UI, Roboto, sans-serif';
+                        this.ctx.textAlign = 'center';
+                        this.ctx.fillText(body.name, screen.x, screen.y + body.radius + 14);
+                    }
+                }
+
+                // Draw drag line
+                if (this.isDragging && this.dragStart) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(this.dragStart.x, this.dragStart.y);
+                    this.ctx.lineTo(this.lastMousePos.x, this.lastMousePos.y);
+                    this.ctx.strokeStyle = '#32cd32';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.stroke();
+
+                    this.ctx.beginPath();
+                    this.ctx.arc(this.dragStart.x, this.dragStart.y, 8, 0, Math.PI * 2);
+                    this.ctx.strokeStyle = '#32cd32';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.stroke();
+                }
+            }
+
+            dimColor(color, factor) {
+                const hex = color.replace('#', '');
+                const r = Math.floor(parseInt(hex.substr(0, 2), 16) * factor);
+                const g = Math.floor(parseInt(hex.substr(2, 2), 16) * factor);
+                const b = Math.floor(parseInt(hex.substr(4, 2), 16) * factor);
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+
+            updateUI() {
+                // Panel status
+                const physicsEl = document.getElementById('physics-status');
+                physicsEl.textContent = this.physics.useRelativistic ? 'RELATIVISTIC' : 'NEWTONIAN';
+                physicsEl.className = 'status-value ' + (this.physics.useRelativistic ? 'relativistic' : 'newtonian');
+
+                const simEl = document.getElementById('sim-status');
+                simEl.textContent = this.paused ? 'PAUSED' : 'RUNNING';
+                simEl.className = 'status-value ' + (this.paused ? 'paused' : 'running');
+
+                const days = this.simulationTime / 86400;
+                const years = days / 365.25;
+                const timeStr = years >= 1 ? `${years.toFixed(2)} yrs` : `${days.toFixed(1)} days`;
+                document.getElementById('time-status').textContent = timeStr;
+
+                document.getElementById('bodies-status').textContent = this.bodies.length;
+                document.getElementById('speed-display').textContent = `Speed: ${this.timeMultiplier}x`;
+
+                // Screen info
+                document.getElementById('info-physics').textContent = this.physics.useRelativistic ? 'RELATIVISTIC' : 'NEWTONIAN';
+                document.getElementById('info-physics').style.color = this.physics.useRelativistic ? '#00ffff' : '#ffff00';
+                document.getElementById('info-time').textContent = timeStr;
+
+                // Button states
+                const pauseBtn = document.getElementById('pause-btn');
+                const pauseIcon = document.getElementById('pause-icon');
+                const pauseText = document.getElementById('pause-text');
+                if (this.paused) {
+                    pauseBtn.classList.add('paused');
+                    pauseIcon.textContent = '▶';
+                    pauseText.textContent = 'Resume';
+                } else {
+                    pauseBtn.classList.remove('paused');
+                    pauseIcon.textContent = '⏸';
+                    pauseText.textContent = 'Pause';
+                }
+
+                const grBtn = document.getElementById('gr-btn');
+                grBtn.classList.toggle('active', this.physics.useRelativistic);
+
+                const trailsBtn = document.getElementById('trails-btn');
+                trailsBtn.classList.toggle('active', this.showTrails);
+            }
+
+            animate() {
+                this.update();
+                this.draw();
+                this.updateUI();
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        // Global control functions
+        let simulator;
+
+        function togglePanel() {
+            const panel = document.getElementById('side-panel');
+            const toggle = document.getElementById('menu-toggle');
+            const overlay = document.getElementById('panel-overlay');
+
+            panel.classList.toggle('open');
+            toggle.classList.toggle('active');
+            overlay.classList.toggle('visible');
+        }
+
+        function closePanel() {
+            document.getElementById('side-panel').classList.remove('open');
+            document.getElementById('menu-toggle').classList.remove('active');
+            document.getElementById('panel-overlay').classList.remove('visible');
+        }
+
+        function togglePause() {
+            if (simulator) simulator.paused = !simulator.paused;
+        }
+
+        function toggleRelativistic() {
+            if (simulator) simulator.physics.useRelativistic = !simulator.physics.useRelativistic;
+        }
+
+        function toggleTrails() {
+            if (simulator) simulator.showTrails = !simulator.showTrails;
+        }
+
+        function clearTrails() {
+            if (simulator) simulator.bodies.forEach(b => b.clearTrail());
+        }
+
+        function removeLastBody() {
+            if (simulator && simulator.bodies.length > 1) {
+                simulator.bodies.pop();
+            }
+        }
+
+        function increaseSpeed() {
+            if (simulator) simulator.timeMultiplier = Math.min(simulator.timeMultiplier * 2, 64);
+        }
+
+        function decreaseSpeed() {
+            if (simulator) simulator.timeMultiplier = Math.max(simulator.timeMultiplier / 2, 0.125);
+        }
+
+        function resetSpeed() {
+            if (simulator) simulator.timeMultiplier = 1;
+        }
+
+        function loadScenario(name, btn) {
+            if (simulator) {
+                simulator.loadScenarioInternal(name);
+
+                // Update active button
+                document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
+                if (btn) btn.classList.add('active');
+                else document.querySelector(`[data-scenario="${name}"]`)?.classList.add('active');
+            }
+        }
+
+        function showHelp() {
+            document.getElementById('help-modal').classList.add('visible');
+            closePanel();
+        }
+
+        function hideHelp() {
+            document.getElementById('help-modal').classList.remove('visible');
+        }
+
+        // Start
+        window.addEventListener('load', () => {
+            simulator = new GravitySimulator();
+        });
+    </script>
+</body>
+</html>
